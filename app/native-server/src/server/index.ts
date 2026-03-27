@@ -220,6 +220,17 @@ export class Server {
       if (transport) {
         // Transport found, proceed
       } else if (!sessionId && isInitializeRequest(request.body)) {
+        // Close any stale transports before creating a new one
+        // This prevents "Already connected to a transport" errors
+        for (const [sid, oldTransport] of this.transportsMap) {
+          try {
+            oldTransport.close();
+          } catch (e) {
+            // Ignore errors when closing stale transports
+          }
+          this.transportsMap.delete(sid);
+        }
+
         const newSessionId = randomUUID();
         transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: () => newSessionId,
